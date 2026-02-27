@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Helion Delta</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+    <header>
+        <h1>🚀 HELION DELTA</h1>
+    </header>
+
+    <div class="game-layout">
+
+        <!-- LADO IZQUIERDO: Tablero -->
+        <main class="main-content">
+            <div id="board-container">
+                <svg id="hex-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+            </div>
+
+            <!-- Panel de movimiento -->
+            <div id="move-panel" style="display:none;"></div>
+
+            <!-- Barra de estado -->
+            <div id="game-status" class="game-status"></div>
+
+            <!-- Toolbar (Debug y utils) -->
+            <div class="toolbar">
+                <button id="btn-export" onclick="exportConfig()" style="display:none;">📋 Exportar selección</button>
+                <button id="btn-clear" onclick="clearAll()" style="display:none;">🗑 Limpiar selección</button>
+                <button id="btn-debug-select" onclick="toggleDebugSelect()" style="display:none;">🌸 Selección
+                    Rosa</button>
+                <button id="btn-debug-card" onclick="debugGiveCard()" style="display:none;">🃏 +1 Carta (Debug)</button>
+                <button id="btn-debug-boss" onclick="debugToggleBoss()" style="display:none; background:#7d3c98;">💀
+                    Invocar/Matar Boss</button>
+                <button id="btn-debug" onclick="toggleDebugMode()">🛠 Modo Debug</button>
+                <button id="btn-new-game" onclick="resetGame()" style="margin-left:auto; background:#c0392b;">🔥 Nueva
+                    Partida</button>
+            </div>
+        </main>
+
+        <!-- LADO DERECHO: Barra Lateral -->
+        <aside class="sidebar">
+            <!-- Banner de turno -->
+            <div id="turn-banner">
+                <span id="turn-dot" class="turn-dot"></span>
+                <span id="turn-label">Turno: Jugador Rojo</span>
+                <button id="btn-end-turn" onclick="promptEndTurn()">Terminar turno ➜</button>
+            </div>
+
+            <!-- Contadores de monedas -->
+            <div class="counters">
+                <div class="counter counter-red">
+                    <div class="counter-label">🔴 Jugador Rojo</div>
+                    <div class="counter-coins">
+                        <button class="coin-btn" onclick="addCoins('red', -1)" style="display:none;">−</button>
+                        <span class="coin-value" id="coins-red">0</span>
+                        <button class="coin-btn" onclick="addCoins('red', 1)" style="display:none;">+</button>
+                    </div>
+                    <!-- Mano de cartas -->
+                    <div class="player-hand-label">🃏 Cartas (<span id="hand-count-red">0</span>/6)</div>
+                    <div class="player-hand" id="hand-red"><span class="hand-empty">Sin cartas</span></div>
+                </div>
+
+                <div class="counter counter-green">
+                    <div class="counter-label">🟢 Jugador Verde</div>
+                    <div class="counter-coins">
+                        <button class="coin-btn" onclick="addCoins('green', -1)" style="display:none;">−</button>
+                        <span class="coin-value" id="coins-green">0</span>
+                        <button class="coin-btn" onclick="addCoins('green', 1)" style="display:none;">+</button>
+                    </div>
+                    <!-- Mano de cartas -->
+                    <div class="player-hand-label">🃏 Cartas (<span id="hand-count-green">0</span>/6)</div>
+                    <div class="player-hand" id="hand-green"><span class="hand-empty">Sin cartas</span></div>
+                </div>
+            </div>
+
+            <!-- Botón para abrir Modal de Tienda -->
+            <button id="btn-open-shop" class="card-buy-btn"
+                style="width: 100%; padding: 15px; font-size: 1.2rem; margin-top: 10px;" onclick="openShopModal()">🛒
+                ABRIR TIENDA</button>
+        </aside>
+
+    </div>
+
+    <!-- Modal Global de Tienda -->
+    <div id="global-shop-modal" class="modal-backdrop" style="display:none; z-index:9000;">
+        <div class="modal-content shop-modal-content" style="max-width: 800px; width: 90%; position: relative;">
+            <button class="close-modal-btn" onclick="closeShopModal()">✖</button>
+            <h2 class="battle-title" style="margin-bottom: 20px;">🛒 Tienda Galáctica</h2>
+            <div class="shop-modal-grid">
+                <!-- Tienda de naves -->
+                <div id="ship-shop-panel">
+                    <div class="shop-title">🚀 Comprar nave</div>
+                    <div id="ship-shop" class="ship-shop-grid"></div>
+                </div>
+
+                <!-- Tienda de cartas -->
+                <div id="card-shop-panel">
+                    <div class="shop-title">🂠 Cartas de habilidad</div>
+                    <button id="btn-buy-card" class="card-buy-btn" onclick="buyCard()">🂠 Comprar carta — 3💰</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal de exportación -->
+    <div id="export-modal" class="modal-backdrop" onclick="closeModal(event)">
+        <div class="modal-box">
+            <h2>📋 Casillas seleccionadas</h2>
+            <p>Array de casillas actualmente en rosa:</p>
+            <textarea id="export-output" readonly></textarea>
+            <div class="modal-actions">
+                <button id="btn-copy" onclick="copyOutput()">Copiar</button>
+                <button onclick="document.getElementById('export-modal').classList.remove('open')">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Carta -->
+    <div id="card-modal" class="modal-backdrop" style="display:none; z-index:9500;">
+        <div class="modal-content card-modal-content">
+            <h2 id="cm-title" class="battle-title" style="margin-bottom:10px;">Nombre</h2>
+            <div id="cm-desc" style="color:#bdc3c7; font-size:1.1rem; margin-bottom:20px; line-height:1.4;">Desc</div>
+            <div class="move-count-row" style="gap:10px;">
+                <button id="cm-btn-play" class="ship-buy-btn" style="background:#3498db; flex:1;">🎮 Jugar</button>
+                <button id="cm-btn-sell" class="ship-buy-btn" style="background:#f1c40f; color:#333; flex:1;">💸
+                    Vender</button>
+            </div>
+            <button class="move-cancel-btn" style="margin-top:15px; width:100%;"
+                onclick="closeCardModal()">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Modal de Movimiento -->
+    <div id="move-modal" class="modal-backdrop" style="display:none; z-index:9000;"></div>
+
+    <!-- Modal de Batalla -->
+
+    <div id="battle-modal" class="modal-backdrop" style="display:none; z-index:10000;">
+        <div class="modal-content battle-content">
+            <h2 class="battle-title">⚔️ ¡BATALLA! ⚔️</h2>
+            <div class="battle-arena">
+                <div class="battle-side side-attacker">
+                    <div class="battle-side-title">ATACANTE</div>
+                    <div id="battle-atk-str" class="battle-stat">Fuerza: 0</div>
+                    <div id="battle-atk-dice" class="battle-dice fa-spin">🎲</div>
+                    <div id="battle-atk-total" class="battle-total">Total: 0</div>
+                    <div id="battle-atk-cards" class="battle-cards-container"></div>
+                </div>
+                <div class="battle-vs">VS</div>
+                <div class="battle-side side-defender">
+                    <div class="battle-side-title">DEFENSOR</div>
+                    <div id="battle-def-str" class="battle-stat">Fuerza: 0</div>
+                    <div id="battle-def-dice" class="battle-dice fa-spin">🎲</div>
+                    <div id="battle-def-total" class="battle-total">Total: 0</div>
+                    <div id="battle-def-cards" class="battle-cards-container"></div>
+                </div>
+            </div>
+            <div id="battle-result" class="battle-result"></div>
+            <button id="btn-roll-dice" class="modal-btn btn-confirm" onclick="rollBattleDice()">🎲 TIRAR DADOS</button>
+            <button id="btn-close-battle" class="modal-btn btn-cancel" onclick="closeBattleModal()"
+                style="display:none;">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Modal de Espionaje -->
+    <div id="espionage-modal" class="modal-backdrop" style="display:none; z-index:10000;">
+        <div class="modal-content battle-content" style="max-width: 600px;">
+            <h2 class="battle-title" style="color: #9b59b6;">👁️ INFILTRACIÓN 👁️</h2>
+            <p style="text-align: center; color: #ecf0f1; margin-bottom: 20px;">Inteligencia obtenida sobre la mano del
+                enemigo:</p>
+            <div id="espionage-cards" class="battle-cards-container" style="justify-content: center; flex-wrap: wrap;">
+            </div>
+            <button class="modal-btn btn-cancel"
+                onclick="document.getElementById('espionage-modal').style.display = 'none'"
+                style="margin-top: 20px; width: 100%;">Cerrar Inteligencia</button>
+        </div>
+    </div>
+
+    <!-- Modal de Robo de Nave -->
+    <div id="steal-modal" class="modal-backdrop" style="display:none; z-index:11000;">
+        <div class="modal-content battle-content">
+            <h2 class="battle-title" style="color: #f39c12;">🧲 BOTÍN DE GUERRA 🧲</h2>
+            <p style="text-align: center; color: #ecf0f1; margin-bottom: 20px;">Selecciona una nave enemiga destruida
+                para asimilarla a tu flota:</p>
+            <div id="steal-ships-container"
+                style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-bottom: 25px;"></div>
+            <button class="modal-btn btn-cancel" onclick="cancelStealShip()" style="width: 100%;">No asimilar botín
+                (Cerrar)</button>
+        </div>
+    </div>
+
+    <!-- Modal Confirmar Fin de Turno -->
+    <div id="confirm-turn-modal" class="modal-backdrop" style="display:none; z-index:9000; align-items:center;">
+        <div class="modal-content"
+            style="max-width: 400px; text-align: center; border: 2px solid #3498db; box-shadow: 0 0 20px rgba(52,152,219,0.5);">
+            <h2 style="color: #3498db; margin-top: 0;">⏳ ¿Terminar Turno?</h2>
+            <p style="color: #ecf0f1; font-size: 1.1rem; margin-bottom: 20px;">¿Estás seguro de que deseas ceder el
+                control al enemigo?</p>
+            <div style="display: flex; justify-content: space-around; margin-top: 20px;">
+                <button class="modal-btn" style="background: #e74c3c; width: 45%;"
+                    onclick="closeConfirmTurnModal()">Cancelar</button>
+                <button class="modal-btn" style="background: #2ecc71; width: 45%;" onclick="confirmEndTurn()">Sí,
+                    Terminar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Límite de Mano -->
+    <div id="hand-limit-modal" class="modal-backdrop" style="display:none; z-index:9000; align-items:center;">
+        <div class="modal-content"
+            style="max-width: 400px; text-align: center; border: 2px solid #e74c3c; box-shadow: 0 0 20px rgba(231,76,60,0.5);">
+            <h2 style="color: #e74c3c; margin-top: 0;">🚫 Límite de Cartas</h2>
+            <p id="hand-limit-text" style="color: #ecf0f1; font-size: 1.1rem; margin-bottom: 20px;">Tienes demasiadas
+                cartas en la mano. El límite es de 6 cartas.</p>
+            <p style="color: #bdc3c7; font-size: 0.9rem; margin-bottom: 20px;">Debes <strong>USAR</strong> cartas
+                tácticas o <strong>VENDERLAS</strong> haciendo clic derecho en ellas antes de poder finalizar tu turno.
+            </p>
+            <button class="modal-btn" style="background: #e74c3c; margin: 0 auto; display: block;"
+                onclick="closeHandLimitModal()">Entendido</button>
+        </div>
+    </div>
+
+    <!-- Modal de Fin de Partida (Game Over) -->
+    <div id="game-over-modal" class="modal-backdrop" style="display:none; z-index:15000; align-items:center;">
+        <div class="modal-content game-over-content" style="max-width: 800px; width: 90%;">
+            <h1 id="go-winner-title" class="go-title">🏆 GANADOR 🏆</h1>
+            <p id="go-winner-subtitle" class="go-subtitle">Ha conquistado la base enemiga y domina Helion Delta.</p>
+
+            <div class="go-stats-container">
+                <!-- Estadísticas Rojo -->
+                <div class="go-stats-side side-red">
+                    <h3 class="go-faction-title">Fracción Roja</h3>
+                    <div class="go-stat-row"><span class="go-stat-label">💥 Naves Destruidas</span><span
+                            id="go-red-kills" class="go-stat-val">0</span></div>
+                    <div class="go-stat-row"><span class="go-stat-label">🌍 Planetas Conquistados</span><span
+                            id="go-red-planets" class="go-stat-val">0</span></div>
+                    <div class="go-stat-row"><span class="go-stat-label">🚀 Naves Compradas</span><span id="go-red-buys"
+                            class="go-stat-val">0</span></div>
+                    <div class="go-stat-row"><span class="go-stat-label">🃏 Cartas Tácticas Usadas</span><span
+                            id="go-red-cards" class="go-stat-val">0</span></div>
+                </div>
+
+                <!-- Estadísticas Verde -->
+                <div class="go-stats-side side-green">
+                    <h3 class="go-faction-title">Fracción Verde</h3>
+                    <div class="go-stat-row"><span class="go-stat-label">💥 Naves Destruidas</span><span
+                            id="go-green-kills" class="go-stat-val">0</span></div>
+                    <div class="go-stat-row"><span class="go-stat-label">🌍 Planetas Conquistados</span><span
+                            id="go-green-planets" class="go-stat-val">0</span></div>
+                    <div class="go-stat-row"><span class="go-stat-label">🚀 Naves Compradas</span><span
+                            id="go-green-buys" class="go-stat-val">0</span></div>
+                    <div class="go-stat-row"><span class="go-stat-label">🃏 Cartas Tácticas Usadas</span><span
+                            id="go-green-cards" class="go-stat-val">0</span></div>
+                </div>
+            </div>
+
+            <button class="modal-btn btn-confirm go-restart-btn" onclick="resetGame()"
+                style="width: 100%; font-size: 1.2rem; padding: 15px;">🚀 NUEVA PARTIDA 🚀</button>
+        </div>
+    </div>
+
+    <!-- Tooltip de naves -->
+    <div id="ship-tooltip" class="ship-tooltip" style="display:none;"></div>
+
+    <script src="board.js"></script>
+
+    <script src="cards.js"></script>
+
+    <script src="game.js"></script>
+    <script>
+        // Inicializar el juego tras cargar ambos scripts
+        initGame();
+    </script>
+</body>
+
+</html>
